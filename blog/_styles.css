@@ -1,13 +1,13 @@
 :root {
-  --zh-blue: #174A7C;
-  --zh-deep-blue: #06213D;
+  --zh-blue: #275D4B;
+  --zh-deep-blue: #202724;
   --zh-cyan: #7ECDEB;
   --zh-light-blue: #DDEFF8;
-  --zh-cream: #FFF9EF;
+  --zh-cream: #FBFAF6;
   --zh-raccoon-gold: #D79A36;
   --zh-brown: #7A4A24;
-  --zh-text: #1F2D3D;
-  --zh-muted: #6B7C8F;
+  --zh-text: #202724;
+  --zh-muted: #676E69;
   --zh-card: #FFFFFF;
 }
 

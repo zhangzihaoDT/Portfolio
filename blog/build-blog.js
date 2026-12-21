@@ -27,7 +27,20 @@ function parseFrontMatter(raw) {
   var yaml = m[1];
   var body = raw.slice(m[0].length);
   var meta = {};
+  var currentList = null;
   yaml.split('\n').forEach(function (line) {
+    var listKey = line.match(/^(\w+):\s*$/);
+    if (listKey) {
+      currentList = listKey[1];
+      meta[currentList] = [];
+      return;
+    }
+    var listItem = line.match(/^\s+-\s+(.+)$/);
+    if (currentList && listItem) {
+      meta[currentList].push(listItem[1].trim().replace(/^['"]|['"]$/g, ''));
+      return;
+    }
+    currentList = null;
     var kv = line.match(/^(\w+):\s*(.+)$/);
     if (kv) {
       var val = kv[2].trim();
@@ -169,19 +182,16 @@ function template(meta, bodyHtml, tocHtml) {
 
   return '<!DOCTYPE html>\n<html lang="zh-CN">\n<head>\n' +
     '<meta charset="UTF-8">\n<meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
-    '<title>' + title + ' · zihao raccoon</title>\n' +
+    '<title>' + title + ' · ZZ\'s Blog</title>\n' +
     '<style>\n' + getInlineStyles() + '\n</style>\n</head>\n' +
     '<body>\n\n' +
     '<nav class="nav-bar">\n' +
     '  <a href="../#blog">← 返回 Blog</a>\n' +
-    '  <span class="brand-link">zihao raccoon</span>\n' +
+    "  <a class=\"brand-link\" href=\"../\">ZZ's Blog</a>\n" +
     '</nav>\n\n' +
     '<div class="article-wrap">\n' +
     '  <article class="article">\n' +
     '    <header class="title-area">\n' +
-    '      <div class="breadcrumb">\n' +
-    '        <a href="../">Portfolio</a> / <a href="../#blog">Blog</a>\n' +
-    '      </div>\n' +
     '      <div class="tag-row">\n        ' + tagHtml + '\n      </div>\n' +
     '      <h1>' + title + '</h1>\n' +
     (meta.lead ? '      <p class="lead">' + meta.lead + '</p>\n' : '') +
@@ -198,7 +208,7 @@ function template(meta, bodyHtml, tocHtml) {
     bodyHtml + '\n' +
     '    </div>\n\n' +
     '    <footer class="article-footer">\n' +
-    '      <span class="copyright">© 2026 zihao raccoon</span>\n' +
+    "      <span class=\"copyright\">© 2026 ZZ's Blog</span>\n" +
     '      <span class="copyright" style="font-size:11px;">Opinions are my own.</span>\n' +
     '    </footer>\n' +
     '  </article>\n\n' +
@@ -217,6 +227,36 @@ function formatDate(dateStr) {
 
 function getInlineStyles() {
   return fs.readFileSync(path.resolve(__dirname, '_styles.css'), 'utf8');
+}
+
+// ─── Generated blog index (static HTML; metadata comes from Markdown) ───
+function escapeHTML(value) {
+  return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+    return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+  });
+}
+function renderPostCard(p) {
+  var e = escapeHTML;
+  var tags = Array.isArray(p.tags) ? p.tags : [];
+  var searchable = [p.title, p.lead, p.category].concat(tags).filter(Boolean).join(' ');
+  return '<article class="post" data-search="' + e(searchable) + '">' +
+    '<div class="post-meta"><time datetime="' + e(p.date) + '">' + e(p.date) + '</time>' +
+    (p.category ? '<span>' + e(p.category) + '</span>' : '') +
+    (p.reading_time ? '<span>' + e(p.reading_time) + '</span>' : '') + '</div><div>' +
+    '<h2><a href="blog/' + encodeURIComponent(p.slug) + '.html">' + e(p.title) + '</a></h2>' +
+    (p.lead ? '<p>' + e(p.lead) + '</p>' : '') +
+    (tags.length ? '<ul class="tags" aria-label="文章标签">' + tags.map(function (t) { return '<li>' + e(t) + '</li>'; }).join('') + '</ul>' : '') +
+    '</div></article>';
+}
+function rebuildIndex(posts) {
+  var indexPath = path.resolve(OUT_DIR, '..', 'index.html');
+  var source = fs.readFileSync(indexPath, 'utf8');
+  var region = /<!-- BLOG_POSTS_START -->[\s\S]*?<!-- BLOG_POSTS_END -->/;
+  if (!region.test(source)) throw new Error('Missing blog index markers');
+  var rows = posts.length ? posts.map(renderPostCard).join('\n') : '<p class="empty">暂无已发布文章。</p>';
+  fs.writeFileSync(indexPath, source.replace(region, function () {
+    return '<!-- BLOG_POSTS_START -->\n' + rows + '\n<!-- BLOG_POSTS_END -->';
+  }), 'utf8');
 }
 
 // ─── build ───
@@ -247,12 +287,13 @@ function build() {
       var fullHtml = template(meta, bodyHtml, tocHtml);
 
       fs.writeFileSync(path.join(OUT_DIR, outFileName), fullHtml, 'utf8');
-      posts.push({ slug: meta.slug || slug(entry.name), title: meta.title, date: meta.date });
+      posts.push({ slug: meta.slug || slug(entry.name), title: meta.title, date: meta.date, lead: meta.lead, category: meta.category, tags: meta.tags, reading_time: meta.reading_time });
       console.log('  ✓ ' + outFileName);
     }
   });
 
-  posts.sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); });
+  posts.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
+  rebuildIndex(posts);
   console.log('\n  → ' + posts.length + ' post(s) generated');
 }
 

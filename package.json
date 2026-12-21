@@ -1,7 +1,7 @@
 {
-  "name": "zihao-portfolio",
-  "version": "2.0.0",
-  "description": "From Design to Data to AI Tools · 一个 90 后上班族的能力迁移记录",
+  "name": "zz-blog",
+  "version": "3.0.0",
+  "description": "ZZ's Blog · 关于 AI、数据与其他感兴趣的事。",
   "private": true,
   "scripts": {
     "dev": "python3 -m http.server 8080 -d src",
