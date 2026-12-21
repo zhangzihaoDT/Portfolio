@@ -261,6 +261,27 @@ function rebuildIndex(posts) {
 
 // ─── build ───
 
+// The previous Portfolio used these same URLs. Change each URL only when
+// the corresponding file changes, so a cached stylesheet cannot outlive it.
+function versionAssets() {
+  const { createHash } = require('node:crypto');
+  const root = path.resolve(OUT_DIR, '..');
+  const versions = {};
+  for (const file of ['styles.css', 'main.js']) {
+    versions[file] = createHash('sha256')
+      .update(fs.readFileSync(path.join(root, file))).digest('hex').slice(0, 12);
+  }
+  for (const name of ['index.html', 'design.html']) {
+    const page = path.join(root, name);
+    const html = fs.readFileSync(page, 'utf8');
+    const updated = html.replace(
+      /((?:href|src)="\.\/)(styles\.css|main\.js)(?:\?v=[\w.-]+)?"/g,
+      (_, prefix, file) => prefix + file + '?v=' + versions[file] + '"'
+    );
+    if (updated !== html) fs.writeFileSync(page, updated, 'utf8');
+  }
+}
+
 function build() {
   if (!fs.existsSync(OUT_DIR)) fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -294,6 +315,7 @@ function build() {
 
   posts.sort(function (a, b) { return (b.date || '').localeCompare(a.date || ''); });
   rebuildIndex(posts);
+  versionAssets();
   console.log('\n  → ' + posts.length + ' post(s) generated');
 }
 
